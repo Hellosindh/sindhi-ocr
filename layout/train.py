@@ -6,7 +6,7 @@ Pages are letterboxed to 640 x 640. Training pages are also flipped left-right h
 model sees right-to-left layouts like Sindhi books (column order and alignment mirror).
 
 Run:  python -m layout.train [--epochs 15] [--batch 6] [--sets doclaynet,sindhi_synth] [--init model/weights/layout.pt]
-                             [--out model/weights/layout_news.pt]
+                             [--out model/weights/layout_mine.pt]
 --init starts from earlier weights (a grown class count keeps the old classes' head rows).
 """
 

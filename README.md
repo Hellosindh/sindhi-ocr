@@ -47,7 +47,7 @@ Third-party models are not included; see [What is not included](#what-is-not-inc
 | `crnn_best_v2.pt` | Line reader, **base model**: trained only on synthetic lines; the start point of the fine-tune | same | 8.8 M |
 | `linedet.pt` | **Line detector**: finds every text line on a page and its type (body, heading, header, footer, footnote) | small U-Net, gray page + x/y coordinate channels, 1/2-resolution maps | 8.3 M |
 | `layout.pt` | **Page layout**: regions (Text, Title, Section-header, Picture, Table, Caption, Footnote, List-item, Page-header, Page-footer, Formula, Contents-entry) | U-Net, page letterboxed to 640 px, per-pixel class + distance to the region's four edges | 8.4 M |
-| `layout_news.pt` | Page layout also trained on newspaper pages; adds **Masthead** (and Jump-line) | same, 14 classes | 8.4 M |
+| `layout_newspaper.pt` | **Newspaper layout**: Masthead, Date-line, Headline, Inverted-headline (white on black bars), Sub-headline, Text, Picture, Caption, Advertisement, Public-notice, Table, Page-header, Page-footer | same U-Net, page fitted to 1024 x 704, gray page + 3 line-detector map channels | 8.4 M |
 | `table.pt` | **Table structure**: row gaps, column gaps and header rows of a cropped table | same U-Net body, 3 outputs | 8.3 M |
 
 The reader's character set (267 classes: Sindhi, Urdu and English letters, vowel marks, Sindhi / Arabic /
@@ -78,7 +78,10 @@ Layout (box AP at IoU 0.5, mean over classes):
 | Model | DocLayNet (documents) | Synthetic Sindhi pages | Sindhi newspaper pages |
 |---|---|---|---|
 | `layout.pt` | 0.42 | 0.64 | 0.05 |
-| `layout_news.pt` | 0.40 | 0.64 | 0.30 (masthead 0.64) |
+
+Newspaper layout (`layout_newspaper.pt`), box AP at IoU 0.5 on 12 hand-checked test pages from issues never
+used in training: mean 0.39; Inverted-headline 0.82, Masthead 0.82, Headline 0.70, Date-line 0.64,
+Picture 0.53. Adverts and public notices are still weak (0.08 / 0.03). About 70 ms per page on a laptop GPU.
 
 Table model: rows exactly right on 82% (PubTables-1M) / 80% (synthetic Sindhi tables) of tables, columns on
 97% / 99.75%.
@@ -129,7 +132,12 @@ python evaluate.py --lines my_test/lines --labels my_test/labels.tsv \
        --weights model/weights/crnn_finetune_best.pt model/weights/crnn_best_v2.pt
 ```
 
-Draw the layout model's regions on pages: `python -m layout.demo pages/ --layout model/weights/layout_news.pt`.
+Draw the layout model's regions on pages: `python -m layout.demo pages/ --layout model/weights/layout.pt`.
+
+Newspaper pages: `python -m newspaper.analyze page.jpg --draw out.jpg --json out.json` finds the regions,
+the column grid (most papers have 6 to 9 equal columns) and the stories in reading order (top to bottom,
+right to left): each headline owns the blocks below it in its columns, down to the next headline, a rule
+or an advert.
 
 ## How a page is read
 
@@ -256,8 +264,7 @@ python -m layout.train --sets doclaynet,sindhi_synth,my_pages --init model/weigh
 - `--init` starts from earlier weights; when you add classes (append them to `CLASSES` in
   `layout/model.py`), the old classes keep their trained head rows. Old 12-class weights still load.
 - The best epoch is saved by the mean AP over all sets, so a gain on your pages cannot hide a loss on the
-  others. Our newspaper run: newspapers 0.05 -> 0.30 AP, documents 0.42 -> 0.40, synthetic Sindhi pages
-  0.645 -> 0.639.
+  others.
 - Newspaper labels were made automatically from the line detector's output
   (`layout/news_lines.py`, `layout/news_labels.py`, `layout/news_dataset.py`): stacked body lines become
   Text blocks, tall lines headlines, large text-free ink areas pictures, a giant line at the top of page 1
@@ -319,6 +326,7 @@ make_synth.py            synthetic line rendering (HarfBuzz + FreeType)
 model/                   line reader: network, decoding, reading order, heh rules, training, generators
 linedet/                 line detector: network, detection + reading order, synthetic pages, training
 layout/                  page layout, tables, straightening, newspaper auto-labels, training
+newspaper/               newspaper layout: model, line-map input, column grid, stories in reading order
 ```
 
 ## License

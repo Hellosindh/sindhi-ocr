@@ -16,7 +16,7 @@ FILES = {
     "linedet.pt": "reader",             # line detector
     "crnn_best_v2.pt": "all",           # line reader, base model (start point for your own fine-tune)
     "layout.pt": "all",                 # page layout regions (books / documents)
-    "layout_news.pt": "all",            # page layout regions, also trained on newspapers
+    "layout_newspaper.pt": "all",       # newspaper page layout (python -m newspaper.analyze page.jpg)
     "table.pt": "all",                  # table rows / columns / header
 }
 
