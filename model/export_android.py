@@ -49,7 +49,7 @@ class Layout(torch.nn.Module):
 
 
 def export_reader(out: Path) -> None:
-    ck = torch.load(ROOT / "model" / "weights" / "crnn_finetune_best.pt", map_location="cpu", weights_only=False)
+    ck = torch.load(ROOT / "model" / "weights" / "ocr_v4.pt", map_location="cpu", weights_only=False)
     net = CRNN(ck["classes"]).eval()
     net.load_state_dict(ck["state"])
     model = Reader(net).eval()

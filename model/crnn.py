@@ -51,6 +51,8 @@ class CRNN(nn.Module):
 
     def sequence(self, images: torch.Tensor) -> torch.Tensor:
         features = self.cnn(images)
+        if features.size(2) > 1:  # taller input (48 px gives 2 rows): keep the strongest row, so 32 px weights load unchanged
+            features = features.amax(2, keepdim=True)
         sequence = features.squeeze(2).transpose(1, 2)
         sequence, _state = self.rnn(sequence)
         return sequence

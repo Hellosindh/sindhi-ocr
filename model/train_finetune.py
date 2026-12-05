@@ -1,11 +1,11 @@
-"""Fine-tune crnn_best_v2.pt into crnn_finetune_best.pt.
+"""Fine-tune ocr_v2.pt (the base reader) into ocr_finetuned.pt.
 
 Data: every line in training_data/sindhi, english and urdu (real lines: books, newspapers, letters, ligatures),
 every synthetic_numbers line except NUMBERS_CHECK (years, dates, money, phone numbers in 0-9 / ٠-٩ / ۰-۹),
 every synthetic_color line (coloured backgrounds: paper, photo, gradient, pattern, halftone, flat)
 except COLOR_CHECK, plus synthetic_plain lines (30% of the mix): 7.5% blur, 7.5% noise, 15% clean (20% let forgetting creep past the guard).
 
-Always starts from v2. Never writes crnn_best_v2.pt. Writes one file, crnn_finetune_best.pt,
+Always starts from v2. Never writes the published readers (ocr_v2/v3/v4, ocr_48px). Writes one file, ocr_finetuned.pt,
 and only when a step beats both v2 and the fine-tune already there (score = mean CER of the
 test-book "select" half and 500 held-out real lines).
 
@@ -58,9 +58,9 @@ SYNTH = ROOT / "assets" / "synthetic_plain"
 COLOR = ROOT / "assets" / "synthetic_color"
 LIST_TSV = ROOT / "assets" / "finetune" / "finetune_mix.tsv"
 WEIGHTS = Path(__file__).resolve().parent / "weights"
-V2 = WEIGHTS / "crnn_best_v2.pt"
-BEST = WEIGHTS / "crnn_finetune_best.pt"
-PROTECTED = {"crnn_best_v2.pt"}
+V2 = WEIGHTS / "ocr_v2.pt"
+BEST = WEIGHTS / "ocr_finetuned.pt"
+PROTECTED = {"ocr_v2.pt", "ocr_v3.pt", "ocr_v4.pt", "ocr_48px.pt"}
 LOG = Path(__file__).resolve().parent / "train_finetune_log.txt"
 
 # share of the whole training mix taken by each plain synthetic kind (the other kinds take their own share)
@@ -69,7 +69,7 @@ HELD = 500  # real lines kept out of training, only to watch overfitting
 SYNTH_CHECK = {"clean": 500, "blur": 250, "noise": 250}  # never trained on: forgetting check
 COLOR_CHECK = 500  # colour lines kept out of training (spare for a later colour test)
 FORGET_MARGIN = 0.01  # allowed CER rise on the synthetic check vs v2 (1 CER point: a tighter guard blocked the real-book gains)
-MAX_WIDTH = 1600
+MAX_WIDTH = 1600 * HEIGHT // 32  # the same lines are kept at 48 px (they are 1.5x wider there)
 SEED = 17
 
 
@@ -255,7 +255,7 @@ def save(model, charset, info: dict) -> None:
     if BEST.name in PROTECTED or BEST.resolve() == V2.resolve():
         raise SystemExit(f"refusing to write protected weights {BEST}")
     tmp = BEST.with_suffix(".pt.tmp")
-    torch.save({"state": model.state_dict(), "classes": charset.size, "from": V2.name, "name": "crnn_finetune_best", **info}, tmp)
+    torch.save({"state": model.state_dict(), "classes": charset.size, "from": V2.name, "name": "ocr_finetuned", "height": HEIGHT, **info}, tmp)
     tmp.replace(BEST)
 
 

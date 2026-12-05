@@ -137,9 +137,9 @@ def _load_reader():
             sys.path.insert(0, str(root))
         from model.crnn import CRNN
 
-        weights = root / "model" / "weights" / "crnn_finetune_best.pt"
+        weights = root / "model" / "weights" / "ocr_v4.pt"
         if not weights.exists():  # no fine-tune yet (being retrained): the v2 base reads well enough here
-            weights = root / "model" / "weights" / "crnn_best_v2.pt"
+            weights = root / "model" / "weights" / "ocr_v2.pt"
         ck = torch.load(weights, map_location="cpu", weights_only=False)
         device = "cuda" if torch.cuda.is_available() else "cpu"
         net = CRNN(ck["classes"]).to(device).eval()

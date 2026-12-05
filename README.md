@@ -43,8 +43,10 @@ Third-party models are not included; see [What is not included](#what-is-not-inc
 
 | File | What it does | Architecture | Size |
 |---|---|---|---|
-| `crnn_finetune_best.pt` | **Line reader** (use this one): one text line image in, text out | CNN + 2-layer BiLSTM + CTC, input height 32 px | 8.8 M params |
-| `crnn_best_v2.pt` | Line reader, **base model**: trained only on synthetic lines; the start point of the fine-tune | same | 8.8 M |
+| `ocr_v4.pt` | **Line reader v4** (use this one): one text line image in, text out | CNN + 2-layer BiLSTM + CTC, input height 32 px | 8.8 M params |
+| `ocr_48px.pt` | **Line reader at 48 px**: more accurate on newspapers, photos, handwriting, numbers and coloured text, about 2x slower; run with `OCR_HEIGHT=48` | same network, input height 48 px | 8.8 M |
+| `ocr_v3.pt` | Line reader v3: the earlier fine-tune, kept for comparison | same, 32 px | 8.8 M |
+| `ocr_v2.pt` | Line reader v2, **base model**: trained only on synthetic lines; the start point of the fine-tune | same, 32 px | 8.8 M |
 | `linedet.pt` | **Line detector**: finds every text line on a page and its type (body, heading, header, footer, footnote) | small U-Net, gray page + x/y coordinate channels, 1/2-resolution maps | 8.3 M |
 | `layout.pt` | **Page layout**: regions (Text, Title, Section-header, Picture, Table, Caption, Footnote, List-item, Page-header, Page-footer, Formula, Contents-entry) | U-Net, page letterboxed to 640 px, per-pixel class + distance to the region's four edges | 8.4 M |
 | `layout_newspaper.pt` | **Newspaper layout**: Masthead, Date-line, Headline, Inverted-headline (white on black bars), Sub-headline, Text, Picture, Caption, Advertisement, Public-notice, Table, Page-header, Page-footer | same U-Net, page fitted to 1024 x 704, gray page + 3 line-detector map channels | 8.4 M |
@@ -62,11 +64,17 @@ All models are small on purpose: they run on an ordinary laptop CPU, and on a ph
 Character error rate (CER) and word error rate (WER), lower is better. Greedy decoding, no language model,
 no word fixer: only the reader (and for photos, the detector) is measured. Vowel marks count.
 
-| Test set | Fine-tuned reader | Base reader (v2) |
-|---|---|---|
-| Books: 4,256 lines from 15 books never used in training | **5.4% CER**, 19.8% WER | 10.4% CER, 33.2% WER |
-| Newspaper lines: 188 lines from 30 issues never used in training (headlines, ads, tables, Urdu, English) | **19.5% CER**, 50.0% WER | 52.8% CER, 85.1% WER |
-| Phone photos: 14 whole book pages, line detector + reader | **0.9% CER**, 3.9% WER | 2.7% CER, 10.1% WER |
+| Test set | `ocr_v3.pt` | `ocr_v4.pt` | `ocr_48px.pt` |
+|---|---:|---:|---:|
+| Books: 1,488 lines from 15 books never used in training | 5.07% CER, 18.6% WER | 4.99% CER, 18.4% WER | **4.89% CER**, 18.5% WER |
+| Newspaper lines: 196 lines from issues never used in training (headlines, ads, tables, Urdu, English) | 19.68% CER, 49.8% WER | 17.92% CER, 45.6% WER | **14.07% CER**, 38.7% WER |
+| Photos and scans: 27 whole pages, line detector + reader | 16.53% CER, 25.8% WER | 15.26% CER, 24.7% WER | **12.57% CER**, 20.4% WER |
+| Handwriting: 1,060 lines | 23.91% CER, 65.1% WER | 21.58% CER, 60.2% WER | **18.12% CER**, 53.5% WER |
+| Numbers: 500 synthetic number lines | 12.66% CER | 12.56% CER | **9.92% CER** |
+| Coloured backgrounds: 500 synthetic lines | 15.21% CER | 14.25% CER | **6.42% CER** |
+
+All three were measured on 2026-12-05 on the same lines. Speed on a laptop CPU (4 threads): `ocr_v4.pt`
+reads a line in about 38 ms, `ocr_48px.pt` in about 84 ms.
 
 Where the reader still struggles (useful if you fine-tune): white-on-black headline bars, land-record
 number tables like `145/10, (00_20)`, small Urdu text in Nastaliq ad fonts, and *pesh* / *shad*
@@ -98,9 +106,16 @@ Python 3.10 or newer.
 git clone https://github.com/Hellosindh/sindhi-ocr.git
 cd sindhi-ocr
 pip install -r requirements.txt          # install torch first from pytorch.org if you want CUDA
-python download_weights.py               # all weights, about 200 MB  (or: python download_weights.py reader)
+python download_weights.py               # all weights, about 270 MB  (or: python download_weights.py reader)
 python ocr_page.py page.jpg              # prints the page text and the time of each step
 python ocr_page.py *.jpg --out text/     # also writes text/<name>.txt
+```
+
+The 48 px reader reads lines at height 48, so set `OCR_HEIGHT=48` for it (the scripts stop with a message if
+the height and the weights do not match):
+
+```bash
+OCR_HEIGHT=48 python ocr_page.py page.jpg --weights model/weights/ocr_48px.pt
 ```
 
 Read single line images from your own code:
@@ -115,11 +130,11 @@ from model.order import to_logical
 from model.overfit import to_tensor
 
 cs = Charset()
-ck = torch.load("model/weights/crnn_finetune_best.pt", map_location="cpu", weights_only=False)
+ck = torch.load("model/weights/ocr_v4.pt", map_location="cpu", weights_only=False)
 reader = CRNN(ck["classes"]).eval()
 reader.load_state_dict(ck["state"])
 
-x = to_tensor(Image.open("line.png").convert("L")).unsqueeze(0)   # (1, 1, 32, W), ink high
+x = to_tensor(Image.open("line.png").convert("L")).unsqueeze(0)   # (1, 1, 32, W), ink high (48 with OCR_HEIGHT=48)
 with torch.no_grad():
     text = to_logical(greedy(reader(x)[0].log_softmax(-1), cs), cs)  # visual -> logical (typing) order
 print(text)
@@ -129,7 +144,7 @@ Score readers on your own labelled lines (before and after a fine-tune):
 
 ```bash
 python evaluate.py --lines my_test/lines --labels my_test/labels.tsv \
-       --weights model/weights/crnn_finetune_best.pt model/weights/crnn_best_v2.pt
+       --weights model/weights/ocr_v4.pt model/weights/ocr_v3.pt
 ```
 
 Draw the layout model's regions on pages: `python -m layout.demo pages/ --layout model/weights/layout.pt`.
@@ -150,8 +165,8 @@ or an advert.
    footer.
 5. **Layout and tables** (optional, `layout/`): region boxes tag lines as headings, captions, tables;
    tables are split into rows and columns by `table.pt`.
-6. **Read each line** (`model/crnn.py`): the crop gets an 8 px white border, is scaled to height 32 and
-   read with greedy CTC; the reader outputs visual order, `model/order.py` turns it into logical order.
+6. **Read each line** (`model/crnn.py`): the crop gets an 8 px white border, is scaled to height 32 (48 for
+   `ocr_48px.pt`) and read with greedy CTC; the reader outputs visual order, `model/order.py` turns it into logical order.
 
 ## Fine-tuning the line reader
 
@@ -180,7 +195,7 @@ by `model/heh_normalize.py` (rules in `model/heh_rules.md`) before training and 
 
 ### The recipe we used
 
-`model/train_finetune.py` made `crnn_finetune_best.pt` from `crnn_best_v2.pt`. Point its folder
+`model/train_finetune.py` made `ocr_v3.pt` from `ocr_v2.pt` (it writes `ocr_finetuned.pt`). Point its folder
 constants at your data (real lines in `assets/training_data/<language>/`, test lines from books you never train
 on in `assets/test_books/`) and run `python -m model.train_finetune --epochs 20 --patience 3`.
 
@@ -218,12 +233,13 @@ The synthetic check got *better*, not worse: nothing the base model knew was los
 ### Continue from the fine-tune, or start again from v2?
 
 - **New data, same model shape** (more books, a new newspaper, new fonts): continue from
-  `crnn_finetune_best.pt`, train on **all** the data mixed together (old + new, real + synthetic, in the
+  `ocr_v4.pt`, train on **all** the data mixed together (old + new, real + synthetic, in the
   shares above), and restart the learning-rate schedule (short warm-up, then decay). It already knows what
   v2 knows; starting over from v2 costs many hours and usually ends at the same place.
 - **Never train on the new data alone**: that is what makes a model forget.
-- **Start from v2 (or from scratch)** only when the model itself changes: a new input height (for example
-  40-48 px for small vowel marks), new characters in the character set, or a different network.
+- **Start from v2 (or from scratch)** only when the model itself changes: new characters in the character
+  set, or a different network. A new input height does not need a restart: the network keeps the strongest
+  of the CNN's output rows, so 32 px weights load unchanged at 48 px (see below).
 - When unsure, run both starts for a few hours on the same mix and keep the one that scores better on your
   test lines.
 
@@ -248,7 +264,17 @@ synthetic text, numbers) while it learns your new data. The training script guar
 
 Also kept out of training: 500 number lines and 500 coloured lines (quick checks of those skills).
 
-The base weights are never overwritten: the script refuses to write `crnn_best_v2.pt`.
+The published weights are never overwritten: the script refuses to write `ocr_v2.pt`, `ocr_v3.pt`, `ocr_v4.pt`
+or `ocr_48px.pt`.
+
+### How v4 and the 48 px reader were made
+
+- **v4**: v3 was trained further on the training mix (a top-up run), then the weights were averaged:
+  60% of that run and 40% of v3. The average kept v3's strengths and the new run's gains.
+- **48 px**: continued from v4 with `OCR_HEIGHT=48` (`model/train_finetune.py` reads the same variable), on the
+  same mix. At 48 px the CNN gives 2 rows instead of 1; `model/crnn.py` keeps the strongest of them, so no
+  layer had to change. 2 epochs, about 4.5 h on an RTX 3050 laptop GPU (about 74 lines/s). Taller lines keep
+  dots and vowel marks that are lost at 32 px; that is where the gains come from.
 
 ## Fine-tuning the layout model
 

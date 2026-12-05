@@ -2,7 +2,7 @@
 
 Writes model/check_lines.tsv (one row per line: filename, problem, cer, label, read).
 problem is "" for a good line, otherwise: missing / unreadable / tiny / blank / duplicate / bad_text / no_image_row.
-cer is the CER between the label and a greedy read by crnn_finetune_best (white-on-black crops read flipped,
+cer is the CER between the label and a greedy read by ocr_v4 (white-on-black crops read flipped,
 heh forms counted as one letter); a high cer means the label belongs to another line or the image has no text.
 Deletes nothing; deleting is a separate step.
 
@@ -80,7 +80,7 @@ def main() -> None:
             rows.append((Path(name.strip()).name, text.strip()))
     charset = Charset()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    checkpoint = torch.load(ROOT / "model" / "weights" / "crnn_finetune_best.pt", map_location="cpu", weights_only=False)
+    checkpoint = torch.load(ROOT / "model" / "weights" / "ocr_v4.pt", map_location="cpu", weights_only=False)
     model = CRNN(checkpoint["classes"]).to(device).eval()
     model.load_state_dict(checkpoint["state"])
     loader = torch.utils.data.DataLoader(Lines(rows, LIB), batch_size=None, num_workers=6)

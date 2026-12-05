@@ -1,6 +1,6 @@
 """Read a page image end to end: straighten -> find lines -> reading order -> read each line.
 
-    python ocr_page.py page.jpg [more.jpg ...] [--weights model/weights/crnn_finetune_best.pt]
+    python ocr_page.py page.jpg [more.jpg ...] [--weights model/weights/ocr_v4.pt]
                        [--no-straighten] [--out text_folder]
 
 Prints the text of each page (Sindhi in logical order, blocks separated by a blank line) and the time
@@ -36,6 +36,8 @@ MIN_LINE_CROP_H = 48  # short line bands are enlarged to this height before the 
 
 def load_reader(path: Path, device: str):
     ck = torch.load(path, map_location="cpu", weights_only=False)
+    if ck.get("height", 32) != HEIGHT:
+        raise SystemExit(f"{path.name} reads {ck.get('height', 32)} px lines: run with OCR_HEIGHT={ck.get('height', 32)} (now {HEIGHT})")
     model = CRNN(ck["classes"]).eval()
     model.load_state_dict(ck["state"])
     return model.to(device)
@@ -86,7 +88,7 @@ def read_lines(model, cs, images: list[np.ndarray], device: str) -> list[str]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("images", nargs="+")
-    ap.add_argument("--weights", default=str(ROOT / "model" / "weights" / "crnn_finetune_best.pt"))
+    ap.add_argument("--weights", default=str(ROOT / "model" / "weights" / "ocr_v4.pt"))
     ap.add_argument("--no-straighten", action="store_true")
     ap.add_argument("--out", default="")
     a = ap.parse_args()

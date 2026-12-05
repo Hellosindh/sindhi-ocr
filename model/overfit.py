@@ -24,7 +24,7 @@ from model.crnn import CRNN
 from model.decode import greedy
 from model.order import to_logical, to_visual
 
-HEIGHT = 32
+HEIGHT = int(os.environ.get("OCR_HEIGHT", "32"))  # line height the reader reads at: 32, or 48 for ocr_48px.pt
 COUNT = 300
 EPOCHS = 80
 MAX_CHARS = 20

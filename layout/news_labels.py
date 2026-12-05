@@ -221,7 +221,7 @@ class Reader:
         from model.crnn import CRNN
         self.torch, self.cs = torch, Charset()
         self.dev = "cuda" if torch.cuda.is_available() else "cpu"
-        ck = torch.load(ROOT / "model" / "weights" / "crnn_finetune_best.pt", map_location="cpu", weights_only=False)
+        ck = torch.load(ROOT / "model" / "weights" / "ocr_v4.pt", map_location="cpu", weights_only=False)
         self.m = CRNN(ck["classes"]).eval().to(self.dev)
         self.m.load_state_dict(ck["state"])
 

@@ -30,7 +30,7 @@ from model.decode import greedy  # noqa: E402
 from model.heh_normalize import normalize_heh  # noqa: E402
 from model.layers import edit_distance  # noqa: E402
 from model.order import to_logical  # noqa: E402
-from model.overfit import to_tensor  # noqa: E402
+from model.overfit import HEIGHT, to_tensor  # noqa: E402
 
 KEEP = re.compile(r"[\w]", re.UNICODE)
 MARKS = re.compile("[ً-ٰٟ]")
@@ -44,8 +44,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--lines", required=True)
     ap.add_argument("--labels", required=True)
-    ap.add_argument("--weights", nargs="+", default=[str(ROOT / "model/weights/crnn_finetune_best.pt"),
-                                                      str(ROOT / "model/weights/crnn_best_v2.pt")])
+    ap.add_argument("--weights", nargs="+", default=[str(ROOT / "model/weights/ocr_v4.pt"),
+                                                      str(ROOT / "model/weights/ocr_v2.pt")])
     a = ap.parse_args()
     rows = []
     for l in Path(a.labels).read_text(encoding="utf-8").lstrip("﻿").splitlines():
@@ -60,6 +60,9 @@ def main() -> None:
             tensors.append(to_tensor(im.convert("L")))
     for w in a.weights:
         ck = torch.load(w, map_location="cpu", weights_only=False)
+        if ck.get("height", 32) != HEIGHT:
+            print(f"{Path(w).name}: reads {ck.get('height', 32)} px lines, skipped (run again with OCR_HEIGHT={ck.get('height', 32)})")
+            continue
         model = CRNN(ck["classes"]).eval().to(device)
         model.load_state_dict(ck["state"])
         t0 = time.time()
