@@ -5,37 +5,19 @@ Free Sindhi OCR by [Hello Sindh](https://hellosindh.com): turn pictures, scans a
 <p>
   <a href="https://github.com/Hellosindh/sindhi-ocr/releases/latest/download/SindhiOCR-Setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white" height="40"></a>
   &nbsp;
-  <a href="https://play.google.com/store/apps/details?id=com.hellosindh.sindhiocr"><img alt="Android (coming soon)" src="https://img.shields.io/badge/Android-coming%20soon-3DDC84?style=for-the-badge&logo=android&logoColor=white" height="40"></a>
+  <a href="https://play.google.com/store/apps/details?id=com.hellosindh.sindhiocr"><img alt="Get it on Google Play" src="https://img.shields.io/badge/Android-Google%20Play-3DDC84?style=for-the-badge&logo=android&logoColor=white" height="40"></a>
 </p>
 
 ---
 
 # Open-source models
 
-This repository also holds the models and code behind the app, for reading printed **Sindhi** (Arabic
+This repository holds the models and code behind the app, for reading printed **Sindhi** (Arabic
 script) from scans and photos: a line reader, a line detector, a page-layout model and a table model, with
 the scripts that made their training data and trained them. All of it was designed and trained by Hello
 Sindh and is released under the **MIT License**, code and weights alike, so you can use it, change it and
 fine-tune it for your own books, newspapers or forms. The weights are in the release
 [Model weights v1](https://github.com/Hellosindh/sindhi-ocr/releases/tag/weights-v1).
-
-Third-party models are not included; see [What is not included](#what-is-not-included).
-
-## Contents
-
-- [The models](#the-models)
-- [Test results](#test-results)
-- [Quick start](#quick-start)
-- [How a page is read](#how-a-page-is-read)
-- [Fine-tuning the line reader](#fine-tuning-the-line-reader)
-- [Avoiding catastrophic forgetting](#avoiding-catastrophic-forgetting)
-- [Fine-tuning the layout model](#fine-tuning-the-layout-model)
-- [Training the line detector and table model](#training-the-line-detector-and-table-model)
-- [Making synthetic data](#making-synthetic-data)
-- [Unwarping curled pages](#unwarping-curled-pages)
-- [What is not included](#what-is-not-included)
-- [Repository layout](#repository-layout)
-- [License](#license)
 
 ---
 
@@ -61,20 +43,18 @@ All models are small on purpose: they run on an ordinary laptop CPU, and on a ph
 
 ## Test results
 
-Character error rate (CER) and word error rate (WER), lower is better. Greedy decoding, no language model,
-no word fixer: only the reader (and for photos, the detector) is measured. Vowel marks count.
+Results were measured on the [Sindhi OCR Benchmark](https://huggingface.co/datasets/hellosindh/Sindhi-OCR-Benchmark),
+with character error rate (CER) and word error rate (WER). Greedy decoding, no language model, no word
+fixer: only the reader (and for whole pages, the line detector) is measured. Vowel marks count.
 
-| Test set | `ocr_v3.pt` | `ocr_v4.pt` | `ocr_48px.pt` |
-|---|---:|---:|---:|
-| Books: 1,488 lines from 15 books never used in training | 5.07% CER, 18.6% WER | 4.99% CER, 18.4% WER | **4.89% CER**, 18.5% WER |
-| Newspaper lines: 196 lines from issues never used in training (headlines, ads, tables, Urdu, English) | 19.68% CER, 49.8% WER | 17.92% CER, 45.6% WER | **14.07% CER**, 38.7% WER |
-| Photos and scans: 27 whole pages, line detector + reader | 16.53% CER, 25.8% WER | 15.26% CER, 24.7% WER | **12.57% CER**, 20.4% WER |
-| Handwriting: 1,060 lines | 23.91% CER, 65.1% WER | 21.58% CER, 60.2% WER | **18.12% CER**, 53.5% WER |
-| Numbers: 500 synthetic number lines | 12.66% CER | 12.56% CER | **9.92% CER** |
-| Coloured backgrounds: 500 synthetic lines | 15.21% CER | 14.25% CER | **6.42% CER** |
+| Test set | `ocr_v4.pt` (32 px) | `ocr_48px.pt` (48 px) |
+|---|---:|---:|
+| 380 book lines | **2.91% CER**, 10.78% WER | 3.14% CER, 11.38% WER |
+| 196 newspaper lines | 17.92% CER, 45.6% WER | **14.07% CER**, 38.7% WER |
+| 27 pages (photos and scans) | 15.26% CER, 24.7% WER | **12.57% CER**, 20.4% WER |
+| 1,060 handwriting lines | 21.58% CER, 60.2% WER | **18.12% CER**, 53.5% WER |
 
-All three were measured on 2026-12-05 on the same lines. Speed on a laptop CPU (4 threads): `ocr_v4.pt`
-reads a line in about 38 ms, `ocr_48px.pt` in about 84 ms.
+Speed on a laptop CPU (4 threads): `ocr_v4.pt` reads a line in about 38 ms, `ocr_48px.pt` in about 84 ms.
 
 Where the reader still struggles (useful if you fine-tune): white-on-black headline bars, land-record
 number tables like `145/10, (00_20)`, small Urdu text in Nastaliq ad fonts, and *pesh* / *shad*
@@ -87,8 +67,8 @@ Layout (box AP at IoU 0.5, mean over classes):
 |---|---|---|---|
 | `layout.pt` | 0.42 | 0.64 | 0.05 |
 
-Newspaper layout (`layout_newspaper.pt`), box AP at IoU 0.5 on 12 hand-checked test pages from issues never
-used in training: mean 0.39; Inverted-headline 0.82, Masthead 0.82, Headline 0.70, Date-line 0.64,
+Newspaper layout (`layout_newspaper.pt`), box AP at IoU 0.5 on 12 newspaper
+pages: mean 0.39; Inverted-headline 0.82, Masthead 0.82, Headline 0.70, Date-line 0.64,
 Picture 0.53. Adverts and public notices are still weak (0.08 / 0.03). About 70 ms per page on a laptop GPU.
 
 Table model: rows exactly right on 82% (PubTables-1M) / 80% (synthetic Sindhi tables) of tables, columns on
@@ -220,16 +200,6 @@ lines of similar width batched together, lines up to 1600 px wide, up to 20 epoc
 epochs without improvement. The best step came at epoch 16 (step 416,000); one epoch over the mix took
 about 1 h on an RTX 3050 laptop GPU (around 110 lines/s).
 
-**What came out** (the numbers the training script logs):
-
-| | Base v2 | Fine-tuned |
-|---|---|---|
-| Book test, "select" half (CER) | 10.42% | **5.37%** |
-| 500 held-out real lines (CER) | 11.73% | **3.71%** |
-| 1,000 held-out synthetic lines, the forgetting check (CER) | 3.61% | **2.49%** |
-
-The synthetic check got *better*, not worse: nothing the base model knew was lost.
-
 ### Continue from the fine-tune, or start again from v2?
 
 - **New data, same model shape** (more books, a new newspaper, new fonts): continue from
@@ -254,8 +224,7 @@ synthetic text, numbers) while it learns your new data. The training script guar
 2. **A held-out forgetting check.** 1,000 synthetic lines that are never trained on (500 clean, 250 blurred,
    250 noisy, all fonts) are read at every evaluation.
 3. **A hard limit on forgetting.** A step may only be saved if its CER on that check is no more than
-   **1 CER point** (absolute, `FORGET_MARGIN = 0.01`) worse than the base model's. v2 read the check at
-   3.61%, so no saved model may read it worse than 4.61%. A tighter guard blocked real gains on books;
+   **1 CER point** (absolute, `FORGET_MARGIN = 0.01`) worse than the starting model's. A tighter guard blocked real gains on books;
    1 point let them through without visible damage.
 4. **Save only real improvements.** The score is the mean CER of the book test's "select" half and 500
    held-out real lines; a step is written only when it beats both the base model and the fine-tune already
@@ -336,10 +305,6 @@ blocks = reading_order(detector.detect(flat))
 ```
 
 Use it only for photos: on flat scans it can blur the text slightly.
-
-## What is not included
-
-- Third-party models, such as the unwarping model.
 
 ## Repository layout
 
