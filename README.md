@@ -185,26 +185,27 @@ by `model/heh_normalize.py` (rules in `model/heh_rules.md`) before training and 
 constants at your data (real lines in `assets/training_data/<language>/`, test lines from books you never train
 on in `assets/test_books/`) and run `python -m model.train_finetune --epochs 20 --patience 3`.
 
-**Training mix**: 423,366 line images, drawn so that each kind takes this share of every epoch:
+**Training mix**: each kind of line takes this share of every epoch (the same mix was used for v3, v4 and
+the 48 px reader):
 
-| Kind | Lines | Share |
-|---|---|---|
-| Real Sindhi lines (books, newspaper lines, hand-checked lines) | 216,822 | 51.2% |
-| Real English lines | 19,977 | 4.7% |
-| Real Urdu lines | 10,476 | 2.5% |
-| Synthetic, clean (`make_synth.py`, `model/generate_500k.py`) | 63,580 | 15.0% |
-| Synthetic, blurred | 31,790 | 7.5% |
-| Synthetic, noisy | 31,790 | 7.5% |
-| Synthetic coloured backgrounds: posters, banners, photos (`model/generate_color.py`) | 29,431 | 7.0% |
-| Synthetic numbers: dates, money, phone numbers in 3 digit sets (`model/generate_numbers.py`) | 19,500 | 4.6% |
+| Kind | Share |
+|---|---:|
+| Real Sindhi lines (books, newspaper lines, hand-checked lines) | 51.2% |
+| Real English lines | 4.7% |
+| Real Urdu lines | 2.5% |
+| Synthetic, clean (`make_synth.py`, `model/generate_500k.py`) | 15.0% |
+| Synthetic, blurred | 7.5% |
+| Synthetic, noisy | 7.5% |
+| Synthetic coloured backgrounds: posters, banners, photos (`model/generate_color.py`) | 7.0% |
+| Synthetic numbers: dates, money, phone numbers in 3 digit sets (`model/generate_numbers.py`) | 4.6% |
 
 So about **58% real and 42% synthetic**, with the plain synthetic lines (the base model's own training
 data) held at **30%**. English was kept near 5% on purpose so the reader stays a Sindhi reader.
 
 **Settings**: Adam, learning rate 3e-5 with a one-cycle schedule (5% warm-up, then down), batch 16 with
 lines of similar width batched together, lines up to 1600 px wide, up to 20 epochs, early stop after 3
-epochs without improvement. The best step came at epoch 16 (step 416,000); one epoch over the mix took
-about 1 h on an RTX 3050 laptop GPU (around 110 lines/s).
+epochs without improvement. The best step came at epoch 16; one epoch over the mix took
+about 1 h on an RTX 3050 laptop GPU.
 
 ### Continue from the fine-tune, or start again from v2?
 
@@ -248,7 +249,7 @@ or `ocr_48px.pt`.
   60% of that run and 40% of v3. The average kept v3's strengths and the new run's gains.
 - **48 px**: continued from v4 with `OCR_HEIGHT=48` (`model/train_finetune.py` reads the same variable), on the
   same mix. At 48 px the CNN gives 2 rows instead of 1; `model/crnn.py` keeps the strongest of them, so no
-  layer had to change. 2 epochs, about 4.5 h on an RTX 3050 laptop GPU (about 74 lines/s). Taller lines keep
+  layer had to change. 2 epochs, about 4.5 h on an RTX 3050 laptop GPU. Taller lines keep
   dots and vowel marks that are lost at 32 px; that is where the gains come from.
 
 ## Fine-tuning the layout model
