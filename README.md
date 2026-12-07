@@ -43,6 +43,12 @@ All models are small on purpose: they run on an ordinary laptop CPU, and on a ph
 
 ## Test results
 
+**Compared with other Sindhi OCR systems** on all 2,696 images of the benchmark (mean accuracy over books,
+newspapers, handwriting and full pages): Sindhi OCR **79.85%**, PaddleOCR 61.78%, AMBILE Hamiz Ali OCR 47.93%,
+Tesseract 43.77%. Full results, how they were scored and the scripts are in [`benchmark/`](benchmark/).
+
+The reader alone:
+
 Results were measured on the [Sindhi OCR Benchmark](https://huggingface.co/datasets/hellosindh/Sindhi-OCR-Benchmark),
 with character error rate (CER) and word error rate (WER). Greedy decoding, no language model, no word
 fixer: only the reader (and for whole pages, the line detector) is measured. Vowel marks count.
@@ -318,6 +324,7 @@ model/                   line reader: network, decoding, reading order, heh rule
 linedet/                 line detector: network, detection + reading order, synthetic pages, training
 layout/                  page layout, tables, straightening, newspaper auto-labels, training
 newspaper/               newspaper layout: model, line-map input, column grid, stories in reading order
+benchmark/               comparison with other Sindhi OCR systems: results and scripts
 ```
 
 ## License
