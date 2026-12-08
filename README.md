@@ -1,6 +1,6 @@
 # Sindhi OCR
 
-Free Sindhi OCR by [Hello Sindh](https://hellosindh.com): turn pictures, scans and PDFs of Sindhi books into editable Sindhi text, on your own computer.
+Free Sindhi OCR by [Hello Sindh](https://hellosindh.com): turn pictures, scans and PDFs of Sindhi books into editable Sindhi text, on your phone, on your computer, or in your browser at [ocr.hellosindh.com](https://ocr.hellosindh.com).
 
 <p>
   <a href="https://github.com/Hellosindh/sindhi-ocr/releases/latest/download/SindhiOCR-Setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white" height="40"></a>
@@ -25,8 +25,8 @@ fine-tune it for your own books, newspapers or forms. The weights are in the rel
 
 | File | What it does | Architecture | Size |
 |---|---|---|---|
-| `ocr_v4.pt` | **Line reader v4** (use this one): one text line image in, text out | CNN + 2-layer BiLSTM + CTC, input height 32 px | 8.8 M params |
-| `ocr_48px.pt` | **Line reader at 48 px**: more accurate on newspapers, photos, handwriting, numbers and coloured text, about 2x slower; run with `OCR_HEIGHT=48` | same network, input height 48 px | 8.8 M |
+| `ocr_48px.pt` | **Line reader at 48 px** (most accurate, use this one): one text line image in, text out; run with `OCR_HEIGHT=48` | CNN + 2-layer BiLSTM + CTC, input height 48 px | 8.8 M params |
+| `ocr_v4.pt` | **Line reader v4**: about 2x faster than the 48 px reader, a little less accurate | same network, input height 32 px | 8.8 M |
 | `ocr_v3.pt` | Line reader v3: the earlier fine-tune, kept for comparison | same, 32 px | 8.8 M |
 | `ocr_v2.pt` | Line reader v2, **base model**: trained only on synthetic lines; the start point of the fine-tune | same, 32 px | 8.8 M |
 | `linedet.pt` | **Line detector**: finds every text line on a page and its type (body, heading, header, footer, footnote) | small U-Net, gray page + x/y coordinate channels, 1/2-resolution maps | 8.3 M |
@@ -55,10 +55,14 @@ fixer: only the reader (and for whole pages, the line detector) is measured. Vow
 
 | Test set | `ocr_v4.pt` (32 px) | `ocr_48px.pt` (48 px) |
 |---|---:|---:|
-| 380 book lines | **2.91% CER**, 10.78% WER | 3.14% CER, 11.38% WER |
-| 196 newspaper lines | 17.92% CER, 45.6% WER | **14.07% CER**, 38.7% WER |
-| 27 pages (photos and scans) | 15.26% CER, 24.7% WER | **12.57% CER**, 20.4% WER |
-| 1,060 handwriting lines | 21.58% CER, 60.2% WER | **18.12% CER**, 53.5% WER |
+| 1,413 book lines | 4.53% CER, 17.30% WER | **4.36% CER**, 17.25% WER |
+| 196 newspaper lines | 17.89% CER, 45.64% WER | **14.09% CER**, 38.73% WER |
+| 1,060 handwriting lines | 21.45% CER, 60.22% WER | **18.05% CER**, 53.47% WER |
+| 27 pages (photos and scans) | 15.25% CER, 24.71% WER | **12.56% CER**, 20.41% WER |
+| **Mean accuracy** | 85.22% | **87.74%** |
+
+Here line images go straight to the reader. In the comparison above, every image (also the single lines)
+goes through the full page pipeline first, which is harder, so those numbers are lower.
 
 Speed on a laptop CPU (4 threads): `ocr_v4.pt` reads a line in about 38 ms, `ocr_48px.pt` in about 84 ms.
 
@@ -166,16 +170,6 @@ my_lines/
   transcripts.tsv            # filename<TAB>text, one line per image, text in logical (typing) order
 ```
 
-Before training, clean the labels; these rules removed most of the bad labels in our data:
-
-- drop lines marked unsure (`[UNCLEAR]`, `??`), empty labels, labels without any Arabic-script letter;
-- write Sindhi yeh `ي` (U+064A), not Persian yeh `ی` (U+06CC);
-- in Sindhi text, `۾` is often mistyped as `پر` (they look alike in many fonts) and `ڪ` as `ک`; check them;
-- **compare every label with what the current reader sees** and drop the line when they differ by more than
-  30% CER (`python -m model.check_lines my_lines` writes `my_lines/check.tsv` with the CER of every
-  line). Such lines almost always have the wrong label or a bad crop;
-- never train on lines from the books or newspaper issues you test on.
-
 Heh forms (ھ / ه / ہ) are written in many ways by different typists; labels and reads are made canonical
 by `model/heh_normalize.py` (rules in `model/heh_rules.md`) before training and scoring.
 
@@ -210,7 +204,7 @@ about 1 h on an RTX 3050 laptop GPU.
 ### Continue from the fine-tune, or start again from v2?
 
 - **New data, same model shape** (more books, a new newspaper, new fonts): continue from
-  `ocr_v4.pt`, train on **all** the data mixed together (old + new, real + synthetic, in the
+  `ocr_48px.pt` (or `ocr_v4.pt` for a 32 px reader), train on **all** the data mixed together (old + new, real + synthetic, in the
   shares above), and restart the learning-rate schedule (short warm-up, then decay). It already knows what
   v2 knows; starting over from v2 costs many hours and usually ends at the same place.
 - **Never train on the new data alone**: that is what makes a model forget.
